@@ -1,4 +1,4 @@
-name: Manas Sir Apk
+name: Build WBBSE Android APK
 
 on:
 workflow_dispatch:
