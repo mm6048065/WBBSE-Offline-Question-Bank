@@ -12,106 +12,79 @@ permissions:
 
 jobs:
   build:
-    name: Extract ZIP and Build APK
+    name: Build and Verify APK
     runs-on: ubuntu-latest
 
     steps:
-      # Step 1: Download repository files
       - name: Checkout Repository
         uses: actions/checkout@v5
 
-      # Step 2: Find and extract the Combined ZIP
       - name: Extract Android Project ZIP
-        shell: bash
         run: |
           set -e
-
           ZIP_FILE="WBBSE_Combined_AllClass_CalendarPassword_Android_Project.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Combined Project ZIP not found!"
-            echo "Available ZIP files:"
-            find . -maxdepth 1 -name "*.zip"
+            echo "ERROR: Project ZIP not found!"
             exit 1
           fi
 
           mkdir -p android-project
-
           unzip -q "$ZIP_FILE" -d android-project
 
-          echo "ZIP extracted successfully."
-
-      # Step 3: Locate Gradle project
-      - name: Locate Android Gradle Project
-        shell: bash
+      - name: Locate Android Project
         run: |
           set -e
-
-          SETTINGS=$(find android-project \
-            -type f \
-            -name "settings.gradle" \
-            | head -n 1)
+          SETTINGS=$(find android-project -name settings.gradle | head -n 1)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found!"
+            echo "ERROR: settings.gradle missing!"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
 
-          if [ ! -f "$PROJECT_DIR/build.gradle" ]; then
-            echo "ERROR: Root build.gradle missing!"
-            exit 1
-          fi
-
-          if [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
-            echo "ERROR: app/build.gradle missing!"
-            exit 1
-          fi
+          test -f "$PROJECT_DIR/build.gradle"
+          test -f "$PROJECT_DIR/app/build.gradle"
 
           echo "ANDROID_PROJECT=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Project found: $PROJECT_DIR"
-
-      # Step 4: Setup Java
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      # Step 5: Setup Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
 
-      # Step 6: Install required SDK
       - name: Install Android SDK Packages
         run: |
           sdkmanager --install \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      # Step 7: Setup Gradle
-      - name: Setup Gradle 8.7
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      # Step 8: Build APK
       - name: Build Android APK
-        shell: bash
         run: |
-          set -e
-
           cd "$ANDROID_PROJECT"
-
           gradle --no-daemon assembleDebug
 
-          echo "APK Build completed."
+      - name: Verify APK Signature
+        run: |
+          APK="$ANDROID_PROJECT/app/build/outputs/apk/debug/app-debug.apk"
 
-      # Step 9: Upload APK
+          if [ ! -f "$APK" ]; then
+            echo "APK file not found!"
+            exit 1
+          fi
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v6
         with:
