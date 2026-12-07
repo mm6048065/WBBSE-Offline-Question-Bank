@@ -6,70 +6,80 @@ on:
     branches:
       - main
       - master
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
 
 permissions:
   contents: read
 
-concurrency:
-  group: build-apk-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build-debug-apk:
+  build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      - name: Checkout source
+      - name: Checkout Repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
 
-      - name: Check Android project
-        shell: bash
+      - name: Find Android Project ZIP
         run: |
-          set -euo pipefail
-          ls -la
-          if [[ ! -f settings.gradle && ! -f settings.gradle.kts ]]; then
-            echo "::error::Android project Gradle files are missing from the repository root."
-            exit 1
-          fi
-          if [[ ! -f gradlew ]]; then
-            echo "::error::gradlew is missing from the repository root."
-            exit 1
-          fi
-          test -f app/build.gradle || test -f app/build.gradle.kts
+          ZIP_FILE=$(find . -maxdepth 1 -type f \
+            -name 'WBBSE_Offline_Android_APK_Build_Ready_Project*.zip' \
+            -print -quit)
 
-      - name: Set up Java 17
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Android Project ZIP not found!"
+            exit 1
+          fi
+
+          echo "Found: $ZIP_FILE"
+
+      - name: Extract Android Project
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f \
+            -name 'WBBSE_Offline_Android_APK_Build_Ready_Project*.zip' \
+            -print -quit)
+
+          mkdir -p android-src
+          unzip -q "$ZIP_FILE" -d android-src
+
+          PROJECT_DIR="android-src/WBBSE_Offline_Android_Project"
+
+          test -f "$PROJECT_DIR/settings.gradle"
+          test -f "$PROJECT_DIR/build.gradle"
+          test -f "$PROJECT_DIR/app/build.gradle"
+
+          echo "Android project verified successfully."
+
+      - name: Update App Website
+        run: |
+          PROJECT_DIR="android-src/WBBSE_Offline_Android_Project"
+
+          if [ -f "index.html" ]; then
+            cp index.html "$PROJECT_DIR/app/src/main/assets/index.html"
+            echo "Latest index.html copied."
+          else
+            echo "Using index.html from Android ZIP."
+          fi
+
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-          cache: gradle
+          java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK Packages
         run: |
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          name: WBBSE-Question-Bank-debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: |
+          gradle -p android-src/WBBSE_Offline_Android_Project \
