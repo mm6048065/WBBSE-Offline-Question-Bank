@@ -1,0 +1,56 @@
+name: Generate ProshnoKuthi V46 Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generate Permanent Android Signing Key
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p signing
+
+          STORE_PASS=$(openssl rand -hex 24)
+          KEY_PASS=$(openssl rand -hex 24)
+          ALIAS="proshnokuthi-v46"
+
+          keytool -genkeypair \
+            -v \
+            -keystore signing/proshnokuthi-v46.jks \
+            -storetype JKS \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias "$ALIAS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=ProshnoKuthi, OU=Android, O=ProshnoKuthi, C=IN"
+
+          base64 -w 0 signing/proshnokuthi-v46.jks \
+            > signing/ANDROID_KEYSTORE_BASE64.txt
+
+          printf '%s' "$ALIAS" > signing/ANDROID_KEY_ALIAS.txt
+          printf '%s' "$STORE_PASS" > signing/ANDROID_STORE_PASSWORD.txt
+          printf '%s' "$KEY_PASS" > signing/ANDROID_KEY_PASSWORD.txt
+
+          cd signing
+          zip -q proshnokuthi-signing-key.zip \
+            ANDROID_KEYSTORE_BASE64.txt \
+            ANDROID_KEY_ALIAS.txt \
+            ANDROID_STORE_PASSWORD.txt \
+            ANDROID_KEY_PASSWORD.txt
+
+      - name: Upload Signing Key Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProshnoKuthi-Permanent-Signing-Key
+          path: signing/proshnokuthi-signing-key.zip
+          retention-days: 1
