@@ -1,4 +1,4 @@
-name: Generate ProshnoKuthi V46 Signing Key
+name: Generate WBBSE-Offline-Question-Bank Signing Key
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
 
           keytool -genkeypair \
             -v \
-            -keystore signing/proshnokuthi-v46.jks \
+            -keystore signing/WBBSE-Offline-Question-Bank.jks \
             -storetype JKS \
             -storepass "$STORE_PASS" \
             -keypass "$KEY_PASS" \
@@ -32,9 +32,9 @@ jobs:
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -dname "CN=ProshnoKuthi, OU=Android, O=ProshnoKuthi, C=IN"
+            -dname "CN=WBBSE-Offline-Question-Bank, OU=Android, O=ProshnoKuthi, C=IN"
 
-          base64 -w 0 signing/proshnokuthi-v46.jks \
+          base64 -w 0 signing/WBBSE-Offline-Question-Bank.jks \
             > signing/ANDROID_KEYSTORE_BASE64.txt
 
           printf '%s' "$ALIAS" > signing/ANDROID_KEY_ALIAS.txt
@@ -42,7 +42,7 @@ jobs:
           printf '%s' "$KEY_PASS" > signing/ANDROID_KEY_PASSWORD.txt
 
           cd signing
-          zip -q proshnokuthi-signing-key.zip \
+          zip -q WBBSE-Offline-Question-Bank-signing-key.zip \
             ANDROID_KEYSTORE_BASE64.txt \
             ANDROID_KEY_ALIAS.txt \
             ANDROID_STORE_PASSWORD.txt \
@@ -51,6 +51,6 @@ jobs:
       - name: Upload Signing Key Bundle
         uses: actions/upload-artifact@v4
         with:
-          name: ProshnoKuthi-Permanent-Signing-Key
-          path: signing/proshnokuthi-signing-key.zip
+          name: WBBSE-Offline-Question-Bank-Permanent-Signing-Key
+          path: signing/WBBSE-Offline-Question-Bank-signing-key.zip
           retention-days: 1
